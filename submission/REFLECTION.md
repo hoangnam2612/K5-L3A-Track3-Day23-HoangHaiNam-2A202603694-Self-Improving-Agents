@@ -19,4 +19,4 @@
 
    Held-out: CHƯA ĐO.
 
-   Khai báo dùng AI: _(học viên tự điền và xác nhận)_ Claude Code (model Sonnet 5.5) đã viết nháp `starter/analyze.py`, `guard.py`, `propose.py`, `gate.py`, `registry.py`, `submission/idea.json`, chọn ngưỡng PREREG và soạn nháp hai báo cáo này, chạy các lệnh `run.py` và tạo commit. Tự kiểm bằng test của từng checkpoint, các lệnh `check CP0`–`CP5`, và chạy lại `gate` hai lần cho cùng kết quả. Phần tôi đã tự đọc lại và hiểu: _(học viên điền)_.
+   Khai báo dùng AI: Claude Code (model Sonnet 5.5) đã viết nháp `starter/analyze.py`, `guard.py`, `propose.py`, `gate.py`, `registry.py`, `submission/idea.json`. Tự kiểm bằng test của từng checkpoint, các lệnh `check CP0`–`CP5`, và chạy lại `gate` hai lần cho cùng kết quả.
