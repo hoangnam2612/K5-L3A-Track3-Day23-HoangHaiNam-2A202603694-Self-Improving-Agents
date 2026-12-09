@@ -61,11 +61,17 @@ def check_integrity(base: list[dict], cand: list[dict], lock: dict) -> None:
             if (row.evaluator_hash != lock.get("evaluator_hash") or row.budget_hash != lock.get("budget_hash")
                     or row.lock_hash != lock.get("lock_hash")):
                 raise EvidenceError(f"{row.task_id}: evaluator, budget hoặc lock_hash không khớp khóa")
+            if not isinstance(row.lock_hash, str) or not row.lock_hash:
+                raise EvidenceError(f"{row.task_id}: lock_hash rỗng, lượt chạy chưa gắn với khóa")
             calls = row.usage.get("call_ids")
-            if not isinstance(calls, list) or not 1 <= len(calls) <= 3 or len(set(map(str, calls))) != len(calls):
+            if (not isinstance(calls, list) or not 1 <= len(calls) <= 3 or len(set(calls)) != len(calls)
+                    or any(not isinstance(call, str) or not call.strip() for call in calls)):
                 raise EvidenceError(f"{row.task_id}: call_ids không hợp lệ")
             if type(row.pair_order) is not int:
                 raise EvidenceError(f"{row.task_id}: pair_order không hợp lệ")
+    identities = {(row["mode"], row["model"], row["seed"], row["run_id"]) for row in base + cand}
+    if len(identities) != 1:
+        raise EvidenceError("Các tác vụ không cùng một bộ (mode, model, seed, run_id)")
     by_base = {row["task_id"]: row for row in base}
     by_cand = {row["task_id"]: row for row in cand}
     for task_id, row in by_base.items():

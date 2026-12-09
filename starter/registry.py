@@ -53,24 +53,29 @@ def release(version: str, gate_report: Path, lock: Path, approve: bool) -> dict:
         raise
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
         raise ReleaseBlocked(f"Không xác minh được khóa hoặc biên bản gate: {exc}") from exc
-    with tempfile.TemporaryDirectory(dir=workspace) as scratch:
-        staged = Path(scratch) / "v1"
-        shutil.copytree(candidate, staged)
-        state = read_json(staged / "state.json")
-        state["memory_sha256"] = file_hash(staged / "memory.jsonl")
-        write_json(staged / "state.json", state)
-        result = smoke(staged, workspace)
-        if result.get("passed") != 3 or result.get("total") != 3:
-            raise ReleaseBlocked(f"Smoke chưa đạt 3/3: {smoke_label(result)}")
-        snapshot_hash = tree_hash(staged)
-        target = registry / "v1"
-        if target.exists():
-            if tree_hash(target) != snapshot_hash:
-                raise ReleaseBlocked("versions/v1 đã có và khác ứng viên đã khóa")
-        else:
-            shutil.copytree(staged, target)
-    write_json(registry / "v1.sha256.json", {"snapshot_hash": snapshot_hash})
-    atomic_text(registry / "ACTIVE", "v1\n")
+    try:
+        with tempfile.TemporaryDirectory(dir=workspace) as scratch:
+            staged = Path(scratch) / "v1"
+            shutil.copytree(candidate, staged)
+            state = read_json(staged / "state.json")
+            state["memory_sha256"] = file_hash(staged / "memory.jsonl")
+            write_json(staged / "state.json", state)
+            result = smoke(staged, workspace)
+            if result.get("passed") != 3 or result.get("total") != 3:
+                raise ReleaseBlocked(f"Smoke chưa đạt 3/3: {smoke_label(result)}")
+            snapshot_hash = tree_hash(staged)
+            target = registry / "v1"
+            if target.exists():
+                if tree_hash(target) != snapshot_hash:
+                    raise ReleaseBlocked("versions/v1 đã có và khác ứng viên đã khóa")
+            else:
+                shutil.copytree(staged, target)
+        write_json(registry / "v1.sha256.json", {"snapshot_hash": snapshot_hash})
+        atomic_text(registry / "ACTIVE", "v1\n")
+    except ReleaseBlocked:
+        raise
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        raise ReleaseBlocked(f"Snapshot ứng viên thiếu hoặc lỗi: {exc}") from exc
     return {"active": "v1", "smoke": smoke_label(result), "snapshot_hash": snapshot_hash}
 
 
