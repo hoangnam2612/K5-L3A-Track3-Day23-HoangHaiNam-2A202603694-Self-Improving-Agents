@@ -1,3 +1,4 @@
+import json
 from dataclasses import dataclass
 
 
@@ -23,7 +24,16 @@ def load_dev_trace(path: str) -> list[dict]:
 
     Xem docs/GUIDE.md § CP1, docs/CONTRACTS.md § Tác vụ và trace.
     """
-    raise NotImplementedError("TODO T1: load_dev_trace")
+    rows = []
+    with open(path, encoding="utf-8") as handle:
+        for number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            row = json.loads(line)  # JSONDecodeError là ValueError
+            if not isinstance(row, dict) or row.get("split") != "dev":
+                raise SplitError(f"Dòng {number}: split phải là dev")
+            rows.append(row)
+    return rows
 
 
 def cluster_failures(rows: list[dict], min_size: int = 3) -> list[Cluster]:
@@ -38,4 +48,25 @@ def cluster_failures(rows: list[dict], min_size: int = 3) -> list[Cluster]:
 
     Xem docs/GUIDE.md § CP1, docs/CONTRACTS.md § Hàm học viên.
     """
-    raise NotImplementedError("TODO T1: cluster_failures")
+    if min_size < 1:
+        raise ValueError("min_size phải >= 1")
+    groups: dict[str, dict[str, list[dict]]] = {}
+    for row in rows:
+        if row.get("split") != "dev":
+            raise SplitError("Chỉ được gom cụm từ trace dev")
+        if row.get("passed") or not row.get("failed_tags"):
+            continue
+        key = f"{row['family']}:{row['failed_tags'][0]}"
+        groups.setdefault(key, {}).setdefault(row["task_id"], []).append(row)
+    clusters = []
+    for key in sorted(groups):
+        task_ids = sorted(groups[key])
+        evidence = []
+        for task_id in task_ids:
+            for row in groups[key][task_id]:
+                for event in row.get("events", []):
+                    if event.get("type") == "test_result" and not event.get("passed"):
+                        evidence.append({"task_id": task_id, "split": "dev", "event": event})
+        if len(task_ids) >= min_size and len(evidence) >= 2:
+            clusters.append(Cluster(key=key, task_ids=task_ids, evidence=evidence))
+    return clusters
